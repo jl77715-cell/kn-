@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Say No — Calculator</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c26;
+      --panel-light: #232938;
+      --accent: #6c5ce7;
+      --accent-hover: #5b4bc4;
+      --orange: #ff9f43;
+      --text: #f5f6fa;
+      --muted: #8c96ab;
+      --danger: #ff6b6b;
+      --success: #1dd1a1;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    /* Views */
+    .view { display: none; width: 100%; max-width: 900px; padding: 20px; }
+    .view.active { display: block; }
+
+    /* Calculator */
+    #calc-view { max-width: 360px; }
+    .calc-box {
+      background: var(--panel);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      border: 1px solid #2b3245;
+    }
+    .calc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .calc-display {
+      background: #0b0d12;
+      border-radius: 14px;
+      padding: 18px;
+      text-align: right;
+      font-size: 36px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      min-height: 78px;
+      border: 1px solid #222736;
+    }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    button.key {
+      border: none;
+      border-radius: 14px;
+      padding: 18px 0;
+      font-size: 20px;
+      font-weight: 600;
+      background: var(--panel-light);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.08s, background 0.15s;
+    }
+    button.key:hover { background: #2e364a; }
+    button.key:active { transform: scale(0.95); }
+    button.key.op { background: #2c254a; color: #a29bfe; }
+    button.key.eq { background: var(--orange); color: #111; }
+    button.key.clear { background: #3b232a; color: var(--danger); }
+    button.key.zero { grid-column: span 2; }
+
+    /* Top Nav for Unlocked Modes */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel);
+      padding: 14px 20px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      border: 1px solid #2b3245;
+    }
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary { background: var(--panel-light); }
+    .btn.danger { background: #c0392b; }
+
+    /* Game Hub (0000) */
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .game-card {
+      background: var(--panel);
+      border: 1px solid #2b3245;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+    }
+    .game-icon { font-size: 36px; margin-bottom: 8px; }
+    .game-stage {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      border: 1px solid #2b3245;
+    }
+    canvas.game-canvas {
+      background: #090b10;
+      border-radius: 12px;
+      border: 2px solid #2b3245;
+      max-width: 100%;
+    }
+
+    /* Board Games (2048, Minesweeper, TTT, Memory) */
+    .board-grid {
+      display: inline-grid;
+      gap: 6px;
+      background: #0b0d12;
+      padding: 10px;
+      border-radius: 12px;
+      margin-top: 10px;
+    }
+    .cell {
+      width: 58px;
+      height: 58px;
+      background: var(--panel-light);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Retro TV (04004) & SayNo Tube (90) */
+    .video-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 720px) { .video-layout { grid-template-columns: 1fr; } }
+    .screen-box {
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #2b3245;
+      position: relative;
+    }
+    .playlist {
+      background: var(--panel);
+      border-radius: 16px;
+      padding: 14px;
+      border: 1px solid #2b3245;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .vid-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel-light);
+      margin-bottom: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .vid-item.active { border: 1px solid var(--accent); background: #2c254a; }
+    .upload-zone {
+      border: 2px dashed #3d4663;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. CALCULATOR VIEW -->
+  <div id="calc-view" class="view active">
+    <div class="calc-box">
+      <div class="calc-header">
+        <span>SAY NO • CALC</span>
+        <span>STD</span>
+      </div>
+      <div id="display" class="calc-display">0</div>
+      <div class="calc-grid">
+        <button class="key clear" onclick="clearCalc()">C</button>
+        <button class="key op" onclick="appendCalc('(')">(</button>
+        <button class="key op" onclick="appendCalc(')')">)</button>
+        <button class="key op" onclick="appendCalc('/')">÷</button>
+
+        <button class="key" onclick="appendCalc('7')">7</button>
+        <button class="key" onclick="appendCalc('8')">8</button>
+        <button class="key" onclick="appendCalc('9')">9</button>
+        <button class="key op" onclick="appendCalc('*')">×</button>
+
+        <button class="key" onclick="appendCalc('4')">4</button>
+        <button class="key" onclick="appendCalc('5')">5</button>
+        <button class="key" onclick="appendCalc('6')">6</button>
+        <button class="key op" onclick="appendCalc('-')">−</button>
+
+        <button class="key" onclick="appendCalc('1')">1</button>
+        <button class="key" onclick="appendCalc('2')">2</button>
+        <button class="key" onclick="appendCalc('3')">3</button>
+        <button class="key op" onclick="appendCalc('+')">+</button>
+
+        <button class="key zero" onclick="appendCalc('0')">0</button>
+        <button class="key" onclick="appendCalc('.')">.</button>
+        <button class="key eq" onclick="evaluateCalc()">=</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. GAME HUB VIEW (CODE: 0000) -->
+  <div id="hub-view" class="view">
+    <div class="top-bar">
+      <div><strong>🕹️ SAY NO ARCADE</strong> <span style="color:var(--muted);font-size:13px;">(Code 0000)</span></div>
+      <div>
+        <button id="back-to-grid-btn" class="btn secondary" style="display:none;margin-right:8px;" onclick="showGameGrid()">All Games</button>
+        <button class="btn danger" onclick="lockApp()">Quick Hide (Calc)</button>
+      </div>
+    </div>
+
+    <div id="game-menu" class="game-grid">
+      <div class="game-card" onclick="launchGame('snake')"><div class="game-icon">🐍</div><strong>Snake</strong><div style="color:var(--muted);font-size:12px;">Arrow Keys</div></div>
+      <div class="game-card" onclick="launchGame('breakout')"><div class="game-icon">🧱</div><strong>Breakout</strong><div style="color:var(--muted);font-size:12px;">Left / Right</div></div>
+      <div class="game-card" onclick="launchGame('pong')"><div class="game-icon">🏓</div><strong>Cyber Pong</strong><div style="color:var(--muted);font-size:12px;">Up / Down</div></div>
+      <div class="game-card" onclick="launchGame('flappy')"><div class="game-icon">🐤</div><strong>Flappy Block</strong><div style="color:var(--muted);font-size:12px;">Space / Click</div></div>
+      <div class="game-card" onclick="launchGame('invaders')"><div class="game-icon">👾</div><strong>Space Defender</strong><div style="color:var(--muted);font-size:12px;">Arrows + Space</div></div>
+      <div class="game-card" onclick="launchGame('2048')"><div class="game-icon">🔢</div><strong>2048</strong><div style="color:var(--muted);font-size:12px;">Arrow Keys</div></div>
+      <div class="game-card" onclick="launchGame('mines')"><div class="game-icon">💣</div><strong>Minesweeper</strong><div style="color:var(--muted);font-size:12px;">Click to Reveal</div></div>
+      <div class="game-card" onclick="launchGame('ttt')"><div class="game-icon">❌</div><strong>Tic-Tac-Toe</strong><div style="color:var(--muted);font-size:12px;">vs CPU</div></div>
+      <div class="game-card" onclick="launchGame('memory')"><div class="game-icon">🃏</div><strong>Memory Match</strong><div style="color:var(--muted);font-size:12px;">Find Pairs</div></div>
+    </div>
+
+    <div id="game-stage" class="game-stage" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 id="game-title" style="margin:0;">Game</h3>
+        <div id="game-score" style="font-weight:700;color:var(--success);">Score: 0</div>
+      </div>
+      <div id="game-container"></div>
+    </div>
+  </div>
+
+  <!-- 3. RETRO TV VIEW (CODE: 04004) -->
+  <div id="retro-view" class="view">
+    <div class="top-bar">
+      <div><strong>📺 RETRO VISUAL SHOWCASE</strong> <span style="color:var(--muted);font-size:13px;">(Code 04004)</span></div>
+      <button class="btn danger" onclick="lockApp()">Quick Hide (Calc)</button>
+    </div>
+Use code with caution.
+Retro Channels
+CH 01 • Synthwave Grid Drive
+CH 02 • Starfield Warp Jump
+CH 03 • Matrix Digital Rain
+CH 04 • Plasma Lava Lamp
+
+
+🎬 SAYNO TUBE (Code 90 • Local Video Studio)
+Quick Hide (Calc)
+
+
+
+
+Neon Audio Equalizer (Built-in)
+Built-in Procedural Stream • 60 FPS
+
+
+Filter: Normal
+Filter: Noir B&W
+Filter: Invert Hue
+Filter: Vivid
+
+
++ Add Local Video
+Load MP4, WebM, or OGG from your device
+Playlist
+
+
+
+/* ================= CALCULATOR & SECRET CODES ================= */
+let rawInput = "";
+const displayEl = document.getElementById("display");
+function appendCalc(val) {
+if (displayEl.innerText === "Error") rawInput = "";
+rawInput += val;
+displayEl.innerText = rawInput;
+checkSecretCodes(rawInput);
+}
+function clearCalc() {
+rawInput = "";
+displayEl.innerText = "0";
+}
+function checkSecretCodes(code) {
+if (code === "0000") {
+clearCalc();
+switchView("hub-view");
+showGameGrid();
+} else if (code === "04004") {
+clearCalc();
+switchView("retro-view");
+startRetroTV();
+} else if (code === "90") {
+clearCalc();
+switchView("tube-view");
+initTube();
+}
+}
+function evaluateCalc() {
+if (!rawInput) return;
+checkSecretCodes(rawInput);
+try {
+const sanitized = rawInput.replace(/[^0-9+-*/().]/g, "");
+const result = Function('"use strict";return (' + sanitized + ')')();
+rawInput = String(Number.isFinite(result) ? +result.toFixed(8) : "Error");
+displayEl.innerText = rawInput;
+} catch {
+displayEl.innerText = "Error";
+rawInput = "";
+}
+}
+function switchView(id) {
+stopAllLoops();
+document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+function lockApp() {
+const vid = document.getElementById("tube-video");
+if (vid) vid.pause();
+clearCalc();
+switchView("calc-view");
+}
+let activeInterval = null;
+let activeAnimFrame = null;
+function stopAllLoops() {
+if (activeInterval) { clearInterval(activeInterval); activeInterval = null; }
+if (activeAnimFrame) { cancelAnimationFrame(activeAnimFrame); activeAnimFrame = null; }
+window.onkeydown = null;
+}
+/* ================= GAME HUB (0000) ================= */
+function showGameGrid() {
+stopAllLoops();
+document.getElementById("game-menu").style.display = "grid";
+document.getElementById("game-stage").style.display = "none";
+document.getElementById("back-to-grid-btn").style.display = "none";
+}
+function launchGame(type) {
+stopAllLoops();
+document.getElementById("game-menu").style.display = "none";
+document.getElementById("game-stage").style.display = "block";
+document.getElementById("back-to-grid-btn").style.display = "inline-block";
+const container = document.getElementById("game-container");
+const title = document.getElementById("game-title");
+const scoreEl = document.getElementById("game-score");
+scoreEl.innerText = "Score: 0";
+container.innerHTML = "";
+if (type === "snake") {
+title.innerText = "🐍 Snake";
+container.innerHTML = <canvas id="gc" class="game-canvas" width="400" height="400"></canvas>;
+runSnake(document.getElementById("gc"), scoreEl);
+} else if (type === "breakout") {
+title.innerText = "🧱 Breakout";
+container.innerHTML = <canvas id="gc" class="game-canvas" width="480" height="340"></canvas>;
+runBreakout(document.getElementById("gc"), scoreEl);
+} else if (type === "pong") {
+title.innerText = "🏓 Cyber Pong";
+container.innerHTML = <canvas id="gc" class="game-canvas" width="480" height="320"></canvas>;
+runPong(document.getElementById("gc"), scoreEl);
+} else if (type === "flappy") {
+title.innerText = "🐤 Flappy Block";
+container.innerHTML = <canvas id="gc" class="game-canvas" width="400" height="360"></canvas>;
+runFlappy(document.getElementById("gc"), scoreEl);
+} else if (type === "invaders") {
+title.innerText = "👾 Space Defender";
+container.innerHTML = <canvas id="gc" class="game-canvas" width="440" height="360"></canvas>;
+runInvaders(document.getElementById("gc"), scoreEl);
+} else if (type === "2048") {
+title.innerText = "🔢 2048";
+run2048(container, scoreEl);
+} else if (type === "mines") {
+title.innerText = "💣 Minesweeper";
+runMinesweeper(container, scoreEl);
+} else if (type === "ttt") {
+title.innerText = "❌ Tic-Tac-Toe";
+runTTT(container, scoreEl);
+} else if (type === "memory") {
+title.innerText = "🃏 Memory Match";
+runMemory(container, scoreEl);
+}
+}
+// 1. Snake
+function runSnake(canvas, scoreEl) {
+const ctx = canvas.getContext("2d");
+const box = 20;
+let snake = [{x: 10box, y: 10box}];
+let food = {x: 15box, y: 10box};
+let dir = "RIGHT", score = 0;
+window.onkeydown = e => {
+if (e.key === "ArrowLeft" && dir !== "RIGHT") dir = "LEFT";
+if (e.key === "ArrowUp" && dir !== "DOWN") dir = "UP";
+if (e.key === "ArrowRight" && dir !== "LEFT") dir = "RIGHT";
+if (e.key === "ArrowDown" && dir !== "UP") dir = "DOWN";
+};
+activeInterval = setInterval(() => {
+ctx.fillStyle = "#090b10"; ctx.fillRect(0,0,400,400);
+snake.forEach((s, i) => {
+ctx.fillStyle = i === 0 ? "#1dd1a1" : "#10ac84";
+ctx.fillRect(s.x, s.y, box-2, box-2);
+});
+ctx.fillStyle = "#ff6b6b";
+ctx.fillRect(food.x, food.y, box-2, box-2);
+let headX = snake[0].x, headY = snake[0].y;
+if (dir === "LEFT") headX -= box;
+if (dir === "UP") headY -= box;
+if (dir === "RIGHT") headX += box;
+if (dir === "DOWN") headY += box;
+if (headX < 0 || headY < 0 || headX >= 400 || headY >= 400 || snake.some(s => s.x === headX && s.y === headY)) {
+snake = [{x: 10box, y: 10box}]; dir = "RIGHT"; score = 0;
+scoreEl.innerText = "Score: 0 (Reset!)";
+return;
+}
+if (headX === food.x && headY === food.y) {
+score += 10;
+scoreEl.innerText = "Score: " + score;
+food = {x: Math.floor(Math.random()*20)*box, y: Math.floor(Math.random()*20)*box};
+} else {
+snake.pop();
+}
+snake.unshift({x: headX, y: headY});
+}, 110);
+}
+// 2. Breakout
+function runBreakout(canvas, scoreEl) {
+const ctx = canvas.getContext("2d");
+let x = 240, y = 280, dx = 3, dy = -3, paddleX = 200, score = 0;
+let right = false, left = false;
+const bricks = [];
+for (let c = 0; c < 6; c++) {
+bricks[c] = [];
+for (let r = 0; r < 4; r++) bricks[c][r] = { x: c75+18, y: r26+30, alive: true };
+}
+window.onkeydown = e => { if (e.key === "ArrowRight") right = true; if (e.key === "ArrowLeft") left = true; };
+window.onkeyup = e => { if (e.key === "ArrowRight") right = false; if (e.key === "ArrowLeft") left = false; };
+function loop() {
+ctx.clearRect(0,0,480,340);
+bricks.forEach(col => col.forEach(b => {
+if (!b.alive) return;
+ctx.fillStyle = "#6c5ce7";
+ctx.fillRect(b.x, b.y, 66, 18);
+if (x > b.x && x < b.x+66 && y > b.y && y < b.y+18) {
+dy = -dy; b.alive = false; score += 10; scoreEl.innerText = "Score: " + score;
+}
+}));
+ctx.fillStyle = "#1dd1a1"; ctx.fillRect(paddleX, 315, 80, 12);
+ctx.fillStyle = "#ff9f43"; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI*2); ctx.fill();
+if (x+dx > 472 || x+dx < 8) dx = -dx;
+if (y+dy < 8) dy = -dy;
+else if (y+dy > 310) {
+if (x > paddleX && x < paddleX+80) dy = -dy;
+else { x = 240; y = 260; dy = -3; }
+}
+if (right && paddleX < 400) paddleX += 6;
+if (left && paddleX > 0) paddleX -= 6;
+x += dx; y += dy;
+activeAnimFrame = requestAnimationFrame(loop);
+}
+loop();
+}
+// 3. Pong
+function runPong(canvas, scoreEl) {
+const ctx = canvas.getContext("2d");
+let py = 120, ay = 120, bx = 240, by = 160, vx = 4, vy = 3, score = 0;
+let up = false, down = false;
+window.onkeydown = e => { if (e.key === "ArrowUp") up = true; if (e.key === "ArrowDown") down = true; };
+window.onkeyup = e => { if (e.key === "ArrowUp") up = false; if (e.key === "ArrowDown") down = false; };
+function loop() {
+ctx.clearRect(0,0,480,320);
+if (up && py > 0) py -= 5;
+if (down && py < 250) py += 5;
+ay += (by - (ay + 35)) * 0.08;
+bx += vx; by += vy;
+if (by < 8 || by > 312) vy = -vy;
+if (bx < 24 && by > py && by < py+70) { vx = -vx; score++; scoreEl.innerText = "Score: " + score; }
+if (bx > 456 && by > ay && by < ay+70) vx = -vx;
+if (bx < 0 || bx > 480) { bx = 240; by = 160; vx = 4; }
+ctx.fillStyle = "#1dd1a1"; ctx.fillRect(12, py, 10, 70);
+ctx.fillStyle = "#ff6b6b"; ctx.fillRect(458, ay, 10, 70);
+ctx.fillStyle = "#fff"; ctx.fillRect(bx-6, by-6, 12, 12);
+activeAnimFrame = requestAnimationFrame(loop);
+}
+loop();
+}
+// 4. Flappy Block
+function runFlappy(canvas, scoreEl) {
+const ctx = canvas.getContext("2d");
+let by = 160, vel = 0, pipes = [{x: 400, top: 110}], score = 0;
+const flap = () => { vel = -6.5; };
+canvas.onclick = flap;
+window.onkeydown = e => { if (e.code === "Space") flap(); };
+function loop() {
+ctx.clearRect(0,0,400,360);
+vel += 0.35; by += vel;
+if (pipes[pipes.length-1].x < 220) pipes.push({x: 400, top: 40 + Math.random()*160});
+pipes.forEach(p => {
+p.x -= 2.5;
+ctx.fillStyle = "#1dd1a1";
+ctx.fillRect(p.x, 0, 44, p.top);
+ctx.fillRect(p.x, p.top + 115, 44, 360);
+if (p.x === 60) { score++; scoreEl.innerText = "Score: " + score; }
+if (85 > p.x && 60 < p.x+44 && (by < p.top || by+24 > p.top+115)) {
+by = 160; vel = 0; pipes = [{x: 400, top: 110}]; score = 0; scoreEl.innerText = "Score: 0";
+}
+});
+if (by > 340 || by < 0) { by = 160; vel = 0; }
+ctx.fillStyle = "#ff9f43"; ctx.fillRect(60, by, 25, 25);
+activeAnimFrame = requestAnimationFrame(loop);
+}
+loop();
+}
+// 5. Space Defender
+function runInvaders(canvas, scoreEl) {
+const ctx = canvas.getContext("2d");
+let px = 200, bullets = [], enemies = [], score = 0;
+for (let i=0; i<7; i++) enemies.push({x: i*55+30, y: 30});
+window.onkeydown = e => {
+if (e.key === "ArrowLeft" && px > 10) px -= 18;
+if (e.key === "ArrowRight" && px < 395) px += 18;
+if (e.code === "Space") bullets.push({x: px+15, y: 320});
+};
+function loop() {
+ctx.clearRect(0,0,440,360);
+ctx.fillStyle = "#1dd1a1"; ctx.fillRect(px, 330, 34, 16);
+bullets.forEach((b, bi) => {
+b.y -= 6;
+ctx.fillStyle = "#ff9f43"; ctx.fillRect(b.x, b.y, 4, 10);
+enemies.forEach((en, ei) => {
+if (b.x > en.x && b.x < en.x+32 && b.y > en.y && b.y < en.y+22) {
+enemies.splice(ei, 1); bullets.splice(bi, 1);
+score += 20; scoreEl.innerText = "Score: " + score;
+}
+});
+});
+if (enemies.length === 0) {
+for (let i=0; i<7; i++) enemies.push({x: i*55+30, y: 30});
+}
+enemies.forEach(en => {
+en.y += 0.25;
+if (en.y > 320) en.y = 30;
+ctx.fillStyle = "#a29bfe"; ctx.fillRect(en.x, en.y, 32, 22);
+});
+activeAnimFrame = requestAnimationFrame(loop);
+}
+loop();
+}
+// 6. 2048
+function run2048(container, scoreEl) {
+let grid = Array(16).fill(0), score = 0;
+const addTile = () => {
+const empty = grid.map((v,i)=>v===0?i:-1).filter(i=>i!==-1);
+if (empty.length) grid[empty[Math.floor(Math.random()empty.length)]] = Math.random()<0.9?2:4;
+};
+const render = () => {
+scoreEl.innerText = "Score: " + score;
+container.innerHTML = <div class="board-grid" style="grid-template-columns:repeat(4,62px)"> +
+grid.map(v => <div class="cell" style="background:${v?'#6c5ce7':'#232938'}">${v||''}</div>).join("") + </div>;
+};
+const slide = row => {
+let arr = row.filter(v=>v);
+for (let i=0; i<arr.length-1; i++) {
+if (arr[i]===arr[i+1]) { arr[i]=2; score+=arr[i]; arr[i+1]=0; }
+}
+arr = arr.filter(v=>v);
+while (arr.length<4) arr.push(0);
+return arr;
+};
+window.onkeydown = e => {
+let moved = false;
+for (let i=0; i<4; i++) {
+let line = [];
+for (let j=0; j<4; j++) {
+let idx = (e.key==="ArrowLeft"||e.key==="ArrowRight") ? i4+j : j4+i;
+line.push(grid[idx]);
+}
+if (e.key==="ArrowRight"||e.key==="ArrowDown") line.reverse();
+let res = slide(line);
+if (e.key==="ArrowRight"||e.key==="ArrowDown") res.reverse();
+for (let j=0; j<4; j++) {
+let idx = (e.key==="ArrowLeft"||e.key==="ArrowRight") ? i4+j : j4+i;
+if (grid[idx] !== res[j]) moved = true;
+grid[idx] = res[j];
+}
+}
+if (moved) { addTile(); render(); }
+};
+addTile(); addTile(); render();
+}
+// 7. Minesweeper
+function runMinesweeper(container, scoreEl) {
+const size = 6, mines = 6;
+const board = Array(size*size).fill(0).map((_,i)=>({mine:false, open:false, count:0, i}));
+let placed = 0;
+while (placed < mines) {
+let r = Math.floor(Math.random()board.length);
+if (!board[r].mine) { board[r].mine = true; placed++; }
+}
+board.forEach((cell, idx) => {
+const r = Math.floor(idx/size), c = idx%size;
+for (let dr=-1; dr<=1; dr++) for (let dc=-1; dc<=1; dc++) {
+let nr=r+dr, nc=c+dc;
+if (nr>=0 && nr<size && nc>=0 && nc<size && board[nrsize+nc].mine) cell.count++;
+}
+});
+const render = () => {
+const safeLeft = board.filter(c=>!c.mine && !c.open).length;
+scoreEl.innerText = safeLeft === 0 ? "YOU WIN!" : "Safe Tiles Left: " + safeLeft;
+container.innerHTML = <div class="board-grid" style="grid-template-columns:repeat(${size},48px)"> +
+board.map(c => <div class="cell" style="width:48px;height:48px;background:${c.open?'#111520':'#2b3245'}" onclick="openMine(${c.i})">${c.open ? (c.mine?'💥':(c.count||'')) : ''}</div>).join("") + </div>;
+};
+window.openMine = i => {
+if (board[i].open) return;
+board[i].open = true;
+if (board[i].mine) board.forEach(c=>c.open=true);
+render();
+};
+render();
+}
+// 8. Tic-Tac-Toe
+function runTTT(container, scoreEl) {
+let cells = Array(9).fill("");
+const render = () => {
+container.innerHTML = <div class="board-grid" style="grid-template-columns:repeat(3,74px)"> +
+cells.map((v,i)=><div class="cell" style="width:74px;height:74px;font-size:30px;" onclick="playTTT(${i})">${v}</div>).join("") + </div>;
+};
+window.playTTT = i => {
+if (cells[i]) return;
+cells[i] = "X";
+const empty = cells.map((v,idx)=>v===""?idx:-1).filter(idx=>idx!==-1);
+if (empty.length) cells[empty[Math.floor(Math.random()*empty.length)]] = "O";
+render();
+};
+render();
+}
+// 9. Memory Match
+function runMemory(container, scoreEl) {
+const icons = ["🚀","🎸","🍕","🐱","⚡","💎","🚀","🎸","🍕","🐱","⚡","💎"].sort(()=>Math.random()-0.5);
+let flipped = [], matched = [], moves = 0;
+const render = () => {
+scoreEl.innerText = "Moves: " + moves;
+container.innerHTML = <div class="board-grid" style="grid-template-columns:repeat(4,64px)"> +
+icons.map((ic, i) => {
+const show = flipped.includes(i) || matched.includes(i);
+return <div class="cell" onclick="flipCard(${i})">${show ? ic : "?"}</div>;
+}).join("") + </div>;
+};
+window.flipCard = i => {
+if (flipped.length === 2 || flipped.includes(i) || matched.includes(i)) return;
+flipped.push(i); render();
+if (flipped.length === 2) {
+moves++;
+const [a,b] = flipped;
+if (icons[a] === icons[b]) { matched.push(a,b); flipped = []; render(); }
+else setTimeout(() => { flipped = []; render(); }, 650);
+}
+};
+render();
+}
+/* ================= RETRO TV (04004) ================= */
+let retroChannel = 0;
+function setRetroChannel(ch, el) {
+retroChannel = ch;
+document.querySelectorAll("#retro-view .vid-item").forEach(i => i.classList.remove("active"));
+el.classList.add("active");
+}
+function startRetroTV() {
+const canvas = document.getElementById("retro-canvas");
+const ctx = canvas.getContext("2d");
+let t = 0;
+function draw() {
+t += 0.04;
+ctx.fillStyle = "#080a10";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+if (retroChannel === 0) {
+// Synthwave Grid
+ctx.strokeStyle = "#a29bfe";
+for (let i = 0; i < 12; i++) {
+let y = 170 + ((i * 18 + t * 40) % 170);
+ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(560, y); ctx.stroke();
+}
+ctx.fillStyle = "#ff9f43";
+ctx.beginPath(); ctx.arc(280, 140, 55, 0, Math.PI*2); ctx.fill();
+} else if (retroChannel === 1) {
+// Starfield
+ctx.fillStyle = "#fff";
+for (let i = 0; i < 60; i++) {
+let x = ((i * 97 + t * 140) % 560);
+let y = (i * 53) % 340;
+ctx.fillRect(x, y, 3, 3);
+}
+} else if (retroChannel === 2) {
+// Matrix Rain
+ctx.fillStyle = "#1dd1a1";
+ctx.font = "16px monospace";
+for (let i = 0; i < 28; i++) {
+let y = ((i * 40 + t * 180) % 340);
+ctx.fillText(String.fromCharCode(0x30A0 + (i % 40)), i * 20, y);
+}
+} else {
+// Plasma Circles
+for (let i = 0; i < 6; i++) {
+ctx.fillStyle = hsla(${(t*50 + i*60)%360}, 80%, 60%, 0.45);
+ctx.beginPath();
+ctx.arc(280 + Math.sin(t+i)130, 170 + Math.cos(t1.3+i)80, 45, 0, Math.PI2);
+ctx.fill();
+}
+}
+activeAnimFrame = requestAnimationFrame(draw);
+}
+draw();
+}
+/* ================= SAYNO TUBE (90) ================= */
+const tubeVideos = [
+{ title: "Neon Audio Equalizer (Built-in)", type: "proc", mode: 0, meta: "Built-in Procedural Stream" },
+{ title: "Hypnotic Tunnel Loop (Built-in)", type: "proc", mode: 1, meta: "Built-in Procedural Stream" },
+{ title: "Orbiting Solar Particles (Built-in)", type: "proc", mode: 2, meta: "Built-in Procedural Stream" }
+];
+let activeTubeIndex = 0;
+function initTube() {
+renderTubePlaylist();
+playTubeItem(0);
+}
+function renderTubePlaylist() {
+const list = document.getElementById("tube-playlist");
+list.innerHTML = tubeVideos.map((v, i) =>
+<div class="vid-item ${i===activeTubeIndex?'active':''}" onclick="playTubeItem(${i})">${v.title}</div>
+).join("");
+}
+function handleVideoUpload(e) {
+const file = e.target.files[0];
+if (!file) return;
+const url = URL.createObjectURL(file);
+tubeVideos.push({ title: "📁 " + file.name, type: "file", url, meta: "Local Device Video" });
+playTubeItem(tubeVideos.length - 1);
+}
+function applyVideoFilter() {
+const filter = document.getElementById("filter-select").value;
+document.getElementById("tube-canvas").style.filter = filter;
+document.getElementById("tube-video").style.filter = filter;
+}
+function playTubeItem(idx) {
+stopAllLoops();
+activeTubeIndex = idx;
+renderTubePlaylist();
+const item = tubeVideos[idx];
+document.getElementById("tube-title").innerText = item.title;
+document.getElementById("tube-meta").innerText = item.meta;
+const canvas = document.getElementById("tube-canvas");
+const video = document.getElementById("tube-video");
+if (item.type === "file") {
+canvas.style.display = "none";
+video.style.display = "block";
+video.src = item.url;
+video.play();
+} else {
+video.pause();
+video.style.display = "none";
+canvas.style.display = "block";
+runTubeProcedural(canvas, item.mode);
+}
+}
+function runTubeProcedural(canvas, mode) {
+const ctx = canvas.getContext("2d");
+let t = 0;
+function draw() {
+t += 0.05;
+ctx.fillStyle = "#0a0c12";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+if (mode === 0) {
+for (let i = 0; i < 28; i++) {
+let h = 40 + Math.abs(Math.sin(t * 2 + i * 0.4)) * 180;
+ctx.fillStyle = hsl(${i * 12}, 85%, 60%);
+ctx.fillRect(i * 20 + 4, 300 - h, 14, h);
+}
+} else if (mode === 1) {
+for (let i = 1; i <= 10; i++) {
+let r = ((i * 30 + t * 60) % 280);
+ctx.strokeStyle = hsl(${r}, 80%, 60%);
+ctx.lineWidth = 3;
+ctx.beginPath(); ctx.arc(280, 160, r, 0, Math.PI2); ctx.stroke();
+}
+} else {
+ctx.fillStyle = "#ff9f43";
+ctx.beginPath(); ctx.arc(280, 160, 26, 0, Math.PI2); ctx.fill();
+for (let i = 1; i <= 5; i++) {
+let px = 280 + Math.cos(t * (1.5 / i)) * (i * 45);
+let py = 160 + Math.sin(t * (1.5 / i)) * (i * 28);
+ctx.fillStyle = "#6c5ce7";
+ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI*2); ctx.fill();
+}
+}
+activeAnimFrame = requestAnimationFrame(draw);
+}
+draw();
+}
